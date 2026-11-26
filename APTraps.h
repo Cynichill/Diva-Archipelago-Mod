@@ -37,7 +37,7 @@ namespace APTraps
 	void save(toml::table& settings);
 
 	void reset();
-	void resetQueue(); // Empty Trap Queue, usually on disconnect.
+	void resetQueue(); // Initialize Trap Queue, usually on first connect/disconnect. Not called by reset().
 	void runFrame(); // Ran OnFrame for traps that need to run when not in game, usually to disable themselves. Future hook?
 	void runQueue();
 	void run(); // Ran during gameplay via hook to expire traps.
@@ -46,6 +46,8 @@ namespace APTraps
 	void trapRecv(const int64_t itemID, const bool notify); // Trap received from the multiworld as an item
 
 	float getTrapEndTime(float& timestampTrap);
+
+	void setTrapIndex();
 
 	void linkSend(const std::string& trapName);
 	void linkRecv(const std::string& trapName); // Trap received via bounce packet

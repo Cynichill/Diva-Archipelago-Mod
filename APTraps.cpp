@@ -144,6 +144,9 @@ namespace APTraps
 	// Length/size checks should consider whether the front has already been popped.
 	std::deque<TrapID> trapQueue;
 
+	// To/from DataStorage. On connect, drop traps at a lower item index than this and queue the rest.
+	int trapQueueIndex = 0;
+
 	std::random_device rd;
 	std::mt19937 mt;
 
@@ -218,6 +221,7 @@ namespace APTraps
 	void resetQueue()
 	{
 		trapQueue.clear();
+		trapQueueIndex = 0;
 	}
 
 	float& getGameTime()
@@ -228,6 +232,25 @@ namespace APTraps
 	float getSongLength()
 	{
 		return *(float*)(PvPlayData + 0x2D338);
+	}
+
+	void setTrapIndex()
+	{
+		AP_SetServerDataRequest request;
+		request.key = std::format("DivaTrapIndex_0_{}", AP_GetPlayerID());
+		request.default_value = 0;
+		request.type = AP_DataType::Int;
+		request.want_reply = false;
+
+		AP_DataStorageOperation operation;
+		operation.operation = "max"; // max, replace
+		operation.value = &trapQueueIndex;
+
+		std::vector<AP_DataStorageOperation> operations;
+		operations.push_back(operation);
+		request.operations = operations;
+
+		AP_SetServerData(&request);
 	}
 
 	// TODO:
