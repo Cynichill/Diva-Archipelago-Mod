@@ -47,7 +47,12 @@ namespace APTraps
 
 	float getTrapEndTime(float& timestampTrap);
 
+	// Asynchronous. Limit updates to non-gameplay (gameplay start/end).
 	void setTrapIndex();
+
+	// Asynchronous and not worth waiting for.
+	// Should definitely(TM) be ready by the time it's needed at gameplay start.
+	void getTrapIndex();
 
 	void linkSend(const std::string& trapName);
 	void linkRecv(const std::string& trapName); // Trap received via bounce packet

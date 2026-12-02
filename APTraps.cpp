@@ -144,6 +144,9 @@ namespace APTraps
 	// Length/size checks should consider whether the front has already been popped.
 	std::deque<TrapID> trapQueue;
 
+	// getTrapIndex()
+	AP_GetServerDataRequest request;
+
 	// To/from DataStorage. On connect, drop traps at a lower item index than this and queue the rest.
 	int trapQueueIndex = 0;
 
@@ -216,6 +219,8 @@ namespace APTraps
 		for (Trap* t : registeredTraps()) {
 			t->reset();
 		}
+
+		setTrapIndex();
 	}
 
 	void resetQueue()
@@ -236,6 +241,9 @@ namespace APTraps
 
 	void setTrapIndex()
 	{
+		if (trapQueue.size() == 0 || AP_GetConnectionStatus() != AP_ConnectionStatus::Authenticated)
+			return;
+
 		AP_SetServerDataRequest request;
 		request.key = std::format("DivaTrapIndex_0_{}", AP_GetPlayerID());
 		request.default_value = 0;
@@ -251,6 +259,18 @@ namespace APTraps
 		request.operations = operations;
 
 		AP_SetServerData(&request);
+	}
+
+	void getTrapIndex()
+	{
+		if (AP_GetConnectionStatus() != AP_ConnectionStatus::Authenticated)
+			return;
+
+		request.key = std::format("DivaTrapIndex_0_{}", AP_GetPlayerID());
+		request.value = &trapQueueIndex;
+		request.type = AP_DataType::Int;
+
+		AP_GetServerData(&request);
 	}
 
 	// TODO:
