@@ -295,6 +295,9 @@ namespace APGUI
                     ImGui::StyleColorsLight();
             }
 
+            ImGui::SliderFloat("Line sep. size", &APClient::ClientMessagesSeparator_Thickness, 1.0f, 32.0f, nullptr, ImGuiSliderFlags_AlwaysClamp);
+            HelpMarker("Exclusively for the Client tab's line separator, if enabled.\nSubject to DPI scaling.");
+
             ImGui::Checkbox("Hide during gameplay", &autoHideClient);
             ImGui::Checkbox("Enable docking support", &enableDocking);
             HelpMarker("Instead of a single window with tabs, spawn each tab as its own window for more customization.");

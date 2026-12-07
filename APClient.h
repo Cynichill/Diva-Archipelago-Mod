@@ -25,6 +25,9 @@ namespace APClient
     extern int locHave;
     extern int locNeed;
 
+    // TODO: Better config location instead of APGUI. Submenu? Radio buttons?
+    extern float ClientMessagesSeparator_Thickness;
+
     void UpdateMissing();
 
     const std::string& getSlotName();
