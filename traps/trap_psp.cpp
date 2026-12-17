@@ -88,6 +88,7 @@ namespace TrapPSP
 	void _TrapPSP::ImGuiConfig()
 	{
 		std::string res = std::format("{}x{}", pspHeight % 272 == 0 ? 480 * pspHeight / 272 : pspHeight * 16 / 9, pspHeight);
+		ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x / 2);
 		if (ImGui::SliderInt("PSP resolution", &pspHeight, 90, 272, res.c_str()))
 			pspHeight = std::clamp(pspHeight, 45, 544);
 		HelpMarker("Resolution for the PSP Trap.\nBlurry? Try a display mode other than \"Fullscreen\".");

@@ -466,6 +466,7 @@ namespace APTraps
 			CenterText(queuedSize);
 			ImGui::Text("%s", queuedSize.c_str());
 
+			ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x / 2);
 			ImGui::SliderFloat("Trap Duration", &trapDuration, 0.0f, 300.0f, "%.1f seconds", ImGuiSliderFlags_AlwaysClamp);
 			HelpMarker("Seconds of gameplay until individual traps expire.\n0.0 to not expire for current attempt.");
 
@@ -482,6 +483,7 @@ namespace APTraps
 			//ImGui::RadioButton("Percentage##radio", &queueMode, 1);
 
 			//if (queueMode == 0) {
+			ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x / 2);
 			if (ImGui::SliderFloat("Queue interval", &queueInterval, 0.0f, 15.0f, "%.1f seconds"))
 				queueInterval = std::clamp(queueInterval, 0.0f, 60.0f);
 			HelpMarker("Seconds of gameplay between queue runs.\n0.0 to apply traps immediately or higher to interact with Trap Duration.\nGreater than 0.0 but less than 5.0 will slow the rate of sending Trap Links.");

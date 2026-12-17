@@ -132,12 +132,15 @@ namespace TrapHiSpeed
 			static std::string fmt;
 			fmt = std::format("{:.3f} x {} = {:.3f}", hiSpeedFactor, getHighSpeedRate(), hiSpeedFactor * getHighSpeedRate());
 
+			ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x / 2);
 			if (ImGui::SliderFloat("HiSpeed Factor", &hiSpeedFactor, 0.5, 5.0, fmt.c_str()))
 				hiSpeedFactor = std::clamp(hiSpeedFactor, -10.0f, 10.0f);
 			HelpMarker("Fine tune the song's default high speed rate.\nThe second operand is from the current song played.\n\n0 is equivalent to NoSpeed.\nNegative flips the trajectory.\nTry extremely small numbers close to 0!");
 
+			ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x / 2);
 			ImGui::Combo("Lane edge", &lanePosition, lanePos, IM_COUNTOF(lanePos));
 
+			ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x / 2);
 			if (ImGui::SliderInt("Amplitude multiplier", &laneAmplitude, -3, 3))
 				laneAmplitude = std::clamp(laneAmplitude, -5, 5);
 			HelpMarker("Multiply note amplitudes (waviness) by this amount.\n\n0 would be a straight line.\n1 would be the original value.");

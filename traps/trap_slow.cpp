@@ -92,11 +92,13 @@ namespace TrapSlow
 
 	void _TrapSlow::ImGuiConfig()
 	{
+		ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x / 2);
 		if (ImGui::SliderInt("Slow FPS", &slowTarget, 20, 40))
 			slowTarget = std::clamp(slowTarget, 15, 60);
 		HelpMarker("Chain Slides may have issues below 30 FPS, based on speed.");
 
 		if (devMode) {
+			ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x / 2);
 			ImGui::SliderInt("Stutter FPS", &stutterTarget, 1, 10, NULL, ImGuiSliderFlags_AlwaysClamp);
 		}
 	}
