@@ -49,7 +49,7 @@ namespace APClient
 
     std::deque<std::string> ClientMessagesSayHistory;
     size_t ClientMessagesSayHistory_Max = 50;
-    int ClientMessagesSayHistory_Index = 0; // If 0, clear input.
+    size_t ClientMessagesSayHistory_Index = 0; // If 0, clear input.
 
     // Hold server data messaging
     std::vector<std::pair<AP_GetServerDataRequest, std::function<void(std::string raw)>>> DataRequests;
@@ -345,9 +345,8 @@ namespace APClient
 
     void pushSayHistory(std::string& say)
     {
-        while (ClientMessagesSayHistory.size() > ClientMessagesSayHistory_Max) {
+        while (ClientMessagesSayHistory.size() > ClientMessagesSayHistory_Max)
             ClientMessagesSayHistory.pop_back();
-        }
 
         ClientMessagesSayHistory.push_front(say);
         ClientMessagesSayHistory_Index = 0;
@@ -695,6 +694,20 @@ namespace APClient
         return 0;
     }
 
+    std::string& GoalTip()
+    {
+        // TODO: Relocate... again.
+        // Previously in APClient::ImGuiTab for the progress hover but the same information is useful from IDHandler.
+        // The string may include more in the future.
+
+        static std::string goalTip;
+
+        goalTip = std::format("Goal song: {}\nClear grade needed: {}",
+                                item_ap_id_to_name[victoryID], diffs[clearGrade - 1]);
+
+        return goalTip;
+    }
+
     void ImGuiTab()
     {
         if (AP_GetConnectionStatus() != AP_ConnectionStatus::Authenticated)
@@ -912,7 +925,7 @@ namespace APClient
             else if (locNeed > 0)
                 winCon = std::format("{} / {} Checks", locHave, locNeed);
 
-            ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize((winCon + (APGUI::inlineTooltips ? " " : " (?) ")).c_str()).x);
+            ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize((winCon + (APGUI::inlineTooltips ? " " : " (?) ")).c_str()).x);
             if (ImGui::InputText("##APsay", &say, ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackHistory, AP_SayCallback))
             {
                 refocus = true;
@@ -922,16 +935,11 @@ namespace APClient
                     say.clear();
                 }
             }
-            ImGui::PopItemWidth();
 
             ImGui::SameLine();
             ImGui::Text("%s", winCon.c_str());
 
-            // TODO: Relocate
-            std::string goalTip = std::format("Goal song: {}\nClear grade needed: {}",
-                                               item_ap_id_to_name[victoryID], diffs[clearGrade - 1]);
-
-            HelpMarker(goalTip.c_str());
+            HelpMarker(GoalTip().c_str());
         }
     }
 }

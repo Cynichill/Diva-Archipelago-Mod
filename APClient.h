@@ -3,7 +3,12 @@
 
 namespace APClient
 {
+    // True: show features and controls not intended for regular play.
+    // Automatically set to true on start if "devmode" exists next to the mod DLL.
     extern bool devMode;
+
+    // Potential for other parts of the mod to append/prefill/etc.
+    extern std::string say;
 
     // AP supports item and location IDs up to int64_t (0 and negatives reserved)
     // The AP impl for Diva packs in songs IDs to (songID * AP_ID_FACTOR) and locations to (songID * AP_ID_FACTOR), (songID * AP_ID_FACTOR)+1
@@ -48,6 +53,8 @@ namespace APClient
     bool LoadDatapackage();
 
     void UpdateTags();
+
+    std::string& GoalTip();
 
     void ImGuiTab();
 }
