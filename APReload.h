@@ -10,6 +10,7 @@ namespace APReload
 	extern int reloadDelay;
 	extern int reloadKeyCode;
 	extern bool skipMainMenu;
+	extern bool autoReload;
 
 	void config(const toml::table& settings);
 	void save(toml::table& settings);

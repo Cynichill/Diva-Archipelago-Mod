@@ -179,6 +179,13 @@ HOOK(void, __fastcall, _ChangeGameSubState, ChangeGameSubState, int state, int s
 
     if (state == 2 && substate == 47 || state == 12 && substate == 5) {
         APTraps::reset();
+
+        if (APReload::autoReload && APIDHandler::wantReload) {
+            APLogger::print("Auto reload\n", state);
+            APIDHandler::wantReload = false;
+            APReload::run();
+            return;
+        }
     }
     else if (state == 0 || state == 3) {
         skipped = false;
