@@ -166,6 +166,7 @@ namespace APIDHandler
 		);
 
 		sort_specs->SpecsDirty = false;
+		queuedTrackerSort = false;
 	}
 
 	void refreshTracker()
