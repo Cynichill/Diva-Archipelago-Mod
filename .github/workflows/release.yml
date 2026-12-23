@@ -1,0 +1,62 @@
+name: release
+on:
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: 'Draft instead of publish'
+        required: false
+        type: boolean
+
+jobs:
+  valid-ver:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.validate.outputs.version }}
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Validate config version for release
+        id: validate
+        run: |
+          LATEST=$(git tag --sort=-version:refname | head -n 1 | grep . || echo "0.0.0")
+          NEXT=$(yq -r '.version' dist/ArchipelagoMod/config.toml | tr -d '\n')
+          echo "Config: $NEXT > Latest tag: $LATEST"
+          # Fine... as long as this runs on a Debian/Ubuntu base. Exits 1 on fail.
+          dpkg --compare-versions "$NEXT" "gt" "$LATEST"
+          # Save a checkout
+          echo "version=${NEXT}" >> "$GITHUB_OUTPUT"
+
+  build:
+    uses: ./.github/workflows/msbuild.yml
+    needs: valid-ver
+
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    needs:
+      - valid-ver
+      - build
+
+    steps:
+      - name: Retrieve artifact
+        uses: actions/download-artifact@v8
+        with:
+          # The build job uses a matrix (previously also built debug). Surely this is enough.
+          name: artifact-ArchipelagoMod-Release
+          skip-decompress: true
+          
+      - run: mv artifact-ArchipelagoMod-Release.zip ArchipelagoMod.zip
+
+      - name: Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ needs.valid-ver.outputs.version }}" \
+            --repo="$GITHUB_REPOSITORY" \
+            --generate-notes \
+            ${{ inputs.draft && '--draft' || '' }} \
+            ArchipelagoMod.zip
