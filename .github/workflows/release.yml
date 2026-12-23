@@ -1,0 +1,63 @@
+name: release
+on:
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: 'Draft instead of publish'
+        required: false
+        type: boolean
+
+jobs:
+  valid-ver:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.validate.outputs.version }}
+
+    steps:
+      - name: World | Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          path: .
+          fetch-depth: 0
+
+      - name: Validate manifest version for release
+        id: validate
+        run: |
+          LATEST=$(git describe --tags --abbrev=0 2>/dev/null || echo "0.0.0")
+          NEXT=$(yq -r '.version' dist/ArchipelagoMod/config.toml | tr -d '\n')
+          echo "Config: $NEXT > Latest tag: $LATEST"
+          # Fine... as long as this runs on a Debian/Ubuntu base. Exits 1 on fail.
+          dpkg --compare-versions "$NEXT" "gt" "$LATEST"
+          # Save a checkout
+          echo "version=${NEXT}" >> "$GITHUB_OUTPUT"
+
+  build:
+    uses: ./.github/workflows/msbuild.yml
+    needs: valid-ver
+
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    needs:
+      - valid-ver
+      - build
+
+    steps:
+      - name: Retrieve artifact
+        uses: actions/download-artifact@v8
+        with:
+          # The build job uses a matrix (previously also built debug). Surely this is enough.
+          name: artifact-ArchipelagoMod-Release
+
+      - name: Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ needs.valid-ver.outputs.version }}" \
+            --repo="$GITHUB_REPOSITORY" \
+            --generate-notes \
+            --fail-on-no-commits \
+            ${{ inputs.draft && '--draft' || '' }} \
+            'megamix.apworld' \
+            "Hatsune Miku Project Diva Mega Mix+.yaml"

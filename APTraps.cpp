@@ -241,7 +241,7 @@ namespace APTraps
 
 	void setTrapIndex()
 	{
-		if (trapQueue.size() == 0 || AP_GetConnectionStatus() != AP_ConnectionStatus::Authenticated)
+		if (AP_GetConnectionStatus() != AP_ConnectionStatus::Authenticated)
 			return;
 
 		AP_SetServerDataRequest request;
