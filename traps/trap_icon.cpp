@@ -84,7 +84,7 @@ namespace TrapIcon
 
 	void _TrapIcon::rollIcon()
 	{
-		if (!APGUI::isInGame()) return;
+		//if (!APGUI::isInGame()) return;
 
 		int currentIcon = getCurrentIcon();
 		int nextIcon = currentIcon;
@@ -120,6 +120,7 @@ namespace TrapIcon
 	void _TrapIcon::ImGuiConfig()
 	{
 		if (ImGui::CollapsingHeader("Icon")) {
+			ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x / 2);
 			ImGui::SliderFloat("Icon Reroll", &rerollInterval, 0.0f, 60.0f, "%.1f seconds", ImGuiSliderFlags_AlwaysClamp);
 			HelpMarker("Seconds between icon rerolls while Icon trap is active.\n0 to only reroll once.");
 

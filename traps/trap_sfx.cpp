@@ -144,6 +144,7 @@ namespace TrapSFX
 
 	void _TrapSFX::ImGuiConfig()
 	{
+		ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x / 2);
 		ImGui::SliderFloat("SFX Reroll", &rerollInterval, 0.0f, 60.0f, "%.1f seconds", ImGuiSliderFlags_AlwaysClamp);
 		HelpMarker("Seconds between SFX rerolls while SFX trap is active.\n0 to only reroll once.");
 	}

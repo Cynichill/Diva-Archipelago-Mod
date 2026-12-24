@@ -5,9 +5,13 @@
 
 namespace APIDHandler
 {
+	const char* FreePlayAutoLabels[4] = { "Off", "Freeplay off if checks available", "Freeplay on if no checks available", "Both" };
+
 	// Configurables
+	int freeplayAuto = FreeplayAutoModes::Disabled;
+	bool hideChecked = true;
+
 	bool freeplay = false;
-	bool hide_checked = true; // Settings option
 	bool slowRelease = false;
 	int slowReleaseInterval = 180;
 
@@ -21,6 +25,7 @@ namespace APIDHandler
 	auto &missingIDs = APClient::missingIDs;
 	auto &item_ap_id_to_name = APClient::item_ap_id_to_name;
 	int availableLocs = 0; // Calculated on tracker update
+	bool wantReload = false;
 
 	bool queuedTrackerSort = false; // If true, the next time the table is visible run a sort.
 	std::vector<TrackerItem> TrackerItems; // Updates when refreshTracker(). Sorted when visible and queuedTrackerSort or the sort spec is dirty.
@@ -30,19 +35,24 @@ namespace APIDHandler
 
 	void config(const toml::table& settings)
 	{
-
 		toml::table section;
 		if (settings.contains("tracker") && settings["tracker"].is_table())
 			section = *settings["tracker"].as_table();
 
-		hide_checked = section["hide_checked"].value_or(true);
-		APLogger::print("hide_checked: %d\n", hide_checked);
+		hideChecked = section["hide_checked"].value_or(hideChecked);
+		APLogger::print("hide_checked: %d\n", hideChecked);
+
+		freeplayAuto = section["freeplay_auto"].value_or(freeplayAuto);
+		if (freeplayAuto < FreeplayAutoModes::Disabled || freeplayAuto > FreeplayAutoModes::Both)
+			freeplayAuto = FreeplayAutoModes::Disabled;
+		APLogger::print("freeplay_auto: %d\n", freeplayAuto);
 	}
 
 	void save(toml::table& settings)
 	{
 		toml::table config;
-		config.insert("hide_checked", hide_checked);
+		config.insert("hide_checked", hideChecked);
+		config.insert("freeplay_auto", freeplayAuto);
 
 		settings.insert("tracker", config);
 	}
@@ -72,7 +82,7 @@ namespace APIDHandler
 		auto &IDlist = freeplay ? missingIDs : recvIDs;
 		auto contains = std::ranges::find(IDlist, pvID) != IDlist.end();
 
-		if (!freeplay && contains && hide_checked)
+		if (!freeplay && contains && hideChecked)
 		{
 			bool loc1 = false;
 			bool loc2 = false;
@@ -114,34 +124,58 @@ namespace APIDHandler
 		queuedTrackerSort = true;
 	}
 
-	void sortTrackerItems(const ImGuiTableSortSpecs* sort_specs)
+	void sortTrackerItems(ImGuiTableSortSpecs* sort_specs)
 	{
-		// Always sort. Not too bad due to running from a CB.
-		if (TrackerItems.size() > 1 /* && sort_specs->SpecsDirty */) {
-			std::sort(
-				TrackerItems.begin(), TrackerItems.end(),
-				[sort_specs](TrackerItem a, TrackerItem b)
-				{
-					if (sort_specs->Specs->ColumnIndex == 0)
-						return a.checksAvailable > b.checksAvailable;
-					else if (sort_specs->Specs->ColumnIndex == 1)
-						return a.receivedIndex > b.receivedIndex;
-					else if (sort_specs->Specs->ColumnIndex == 2)
-						return a.songID > b.songID;
+		if (!sort_specs)
+			return;
 
-					return a.name > b.name;
-				}
-			);
-			if (sort_specs->Specs->SortDirection == ImGuiSortDirection_Descending)
-				std::reverse(TrackerItems.begin(), TrackerItems.end());
+		if (sort_specs->SpecsCount == 0 || TrackerItems.size() <= 1) {
+			sort_specs->SpecsDirty = false;
+			return;
 		}
+
+		const ImGuiTableColumnSortSpecs& spec = sort_specs->Specs[0];
+
+		std::sort(
+			TrackerItems.begin(), TrackerItems.end(),
+			[&spec](const TrackerItem& a, const TrackerItem& b)
+			{
+				bool result = false;
+
+				switch (spec.ColumnIndex)
+				{
+				case 0:
+					result = a.checksAvailable > b.checksAvailable;
+					break;
+
+				case 1:
+					result = a.receivedIndex > b.receivedIndex;
+					break;
+
+				case 2:
+					result = a.songID > b.songID;
+					break;
+
+				default:
+					result = a.name > b.name;
+					break;
+				}
+
+				return spec.SortDirection == ImGuiSortDirection_Ascending ? result : !result;
+			}
+		);
+
+		sort_specs->SpecsDirty = false;
+		queuedTrackerSort = false;
 	}
 
 	void refreshTracker()
 	{
 		TrackerItems.clear();
 		int index = 0; // TODO: Track from Client instead? There will be gaps, but closer to web tracker.
+
 		availableLocs = 0;
+
 		for (const auto& songID : recvIDs) {
 			index += 1;
 
@@ -149,7 +183,7 @@ namespace APIDHandler
 			auto loc2checked = std::ranges::find(CheckedLocations, songID * AP_ID_FACTOR + 1) == CheckedLocations.end();
 			int available = (int)loc1checked + (int)loc2checked;
 
-			if (hide_checked && available == 0)
+			if (hideChecked && available == 0)
 				continue;
 
 			if (songID != APClient::victoryID / AP_ID_FACTOR)
@@ -164,6 +198,8 @@ namespace APIDHandler
 
 			TrackerItems.push_back(it);
 		}
+
+		// Update stats and tracker line
 
 		int64_t totalLocs = seedIDs.empty() ? 0 : (seedIDs.size() - 1) * 2;
 		int64_t foundLocs = min(static_cast<int64_t>(CheckedLocations.size()), totalLocs);
@@ -181,6 +217,37 @@ namespace APIDHandler
 			trackerStream << " | Leeks: " << APClient::leekHave << "/" << APClient::leekNeed;
 
 		trackerLine = trackerStream.str();
+
+		// Check for Auto Freeplay
+		bool prevFreeplay = freeplay;
+
+		switch (freeplayAuto) {
+		case FreeplayAutoModes::Disabled:
+			break;
+
+		case FreeplayAutoModes::OnIfNoChecks:
+			if (availableLocs == 0) freeplay = true;
+			break;
+
+		case FreeplayAutoModes::OffIfChecks:
+			if (availableLocs > 0) freeplay = false;
+			break;
+
+		case FreeplayAutoModes::Both:
+			freeplay = availableLocs == 0;
+			break;
+		}
+
+		if (prevFreeplay != freeplay)
+			wantReload = true;
+
+		// Check for Auto Reload
+
+		//static int prevAvailabeLocs = 0;
+		//if (availableLocs > prevAvailabeLocs) {
+		//	APLogger::print("IDHandler: set wantReload to true\n");
+		//	wantReload = true;
+		//}
 
 		// Dump for i.e. stream overlay
 		//std::ofstream tracker("stats.txt");
@@ -217,6 +284,7 @@ namespace APIDHandler
 			CenterText(trackerLine);
 		//ImGui::PushTextWrapPos(ImGui::GetCursorPosX());
 		ImGui::TextWrapped(trackerLine.c_str());
+		HelpMarker(APClient::GoalTip().c_str());
 		//ImGui::PopTextWrapPos();
 
 		ImGui::Separator();
@@ -226,19 +294,39 @@ namespace APIDHandler
 			ImGui::TableNextRow();
 			ImGui::TableSetColumnIndex(0);
 
+			//if (freeplayAuto != FreeplayAutoModes::Disabled)
+			//	ImGui::BeginDisabled();
+
 			if (ImGui::Checkbox("Freeplay", &freeplay))
 				if (!ImGui::GetIO().KeyShift) APReload::run();
-			HelpMarker("The entire song list will be available except for songs that have not been received yet.\nDeath Link and Traps still apply.\nShift+Click to not reload.");
+			HelpMarker(
+				"When checked, the entire song list will be available except for songs that have not been received yet.\nDeath Link and Traps still apply.\nShift+Click to not reload.");
+
+			//if (freeplayAuto != FreeplayAutoModes::Disabled)
+			//	ImGui::EndDisabled();
 
 			ImGui::TableSetColumnIndex(1);
 
-			if (ImGui::Checkbox("Hide checked", &hide_checked)) {
+			if (ImGui::Checkbox("Hide checked", &hideChecked)) {
 				queuedTrackerSort = true;
 				if (!ImGui::GetIO().KeyShift) APReload::run();
 			}
 			HelpMarker("When not in Freeplay, the song list will only show songs that have checks.\nShift+Click to not reload.");
 
 			ImGui::EndTable();
+
+			ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x / 2);
+			ImGui::Combo("Automatic Freeplay", &freeplayAuto, FreePlayAutoLabels, IM_COUNTOF(FreePlayAutoLabels));
+			HelpMarker("Choose which conditions automatically control Freeplay.\nFreeplay can still be toggled manually but will change if conditions are met.");
+
+			//static bool a = false;
+			//static bool b = false;
+			//ImGui::Text("Automatic Freeplay if");
+			//ImGui::SameLine();
+			//ImGui::Checkbox("checks", &a);
+			//ImGui::SameLine();
+			//ImGui::Checkbox("no checks", &b);
+
 		}
 
 		if (APClient::devMode) {
@@ -246,10 +334,9 @@ namespace APIDHandler
 				slowReleaseTouch();
 			HelpMarker("Clears an unchecked song at the given interval.\nSends in listed, sorted order.\nDoes not prioritize hints.");
 			ImGui::SameLine();
-			ImGui::PushItemWidth(min(ImGui::GetContentRegionAvail().x * 0.25f, 80.0f));
+			ImGui::SetNextItemWidth(min(ImGui::GetContentRegionAvail().x * 0.25f, 80.0f));
 			if (ImGui::SliderInt("seconds", &slowReleaseInterval, 60, 300, "%d"))
 				slowReleaseInterval = max(1, slowReleaseInterval);
-			ImGui::PopItemWidth();
 			if (slowRelease) {
 				ImGui::SameLine();
 				ImGui::BeginDisabled();

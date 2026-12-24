@@ -10,9 +10,20 @@ struct TrackerItem
 	std::string name = "";
 };
 
+enum FreeplayAutoModes {
+	Disabled,
+	OffIfChecks,
+	OnIfNoChecks,
+	Both
+};
+
 namespace APIDHandler
 {
 	extern int totalLocs;
+
+	// IDHandler wants a reload at next opportunity (navigating to song list)
+	// Either for new songs or auto Freeplay.
+	extern bool wantReload;
 
 	void config(const toml::table& settings);
 	void save(toml::table& settings);

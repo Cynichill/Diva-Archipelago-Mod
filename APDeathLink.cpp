@@ -377,7 +377,7 @@ namespace APDeathLink
             }
 
             ImGui::SliderInt("Percent", &death_link_percent, 0, 100, "%d%%", ImGuiSliderFlags_AlwaysClamp);
-            HelpMarker("Percent of max HP to lose on receive.\n<100 for non-lethal, but makes Life Bonuses harder which may affect score by up to 2%.");
+            HelpMarker("Percent of max HP to lose on receive.\n<100 for non-lethal, but makes Life Bonuses harder which may affect score by up to 2%.\nHarder difficulties may regenerate HP faster!");
 
             if (death_link_percent < 100) {
                 ImGui::SliderFloat("Safety", &death_link_safety, 5.0f, 30.0f, "%.1f seconds", ImGuiSliderFlags_AlwaysClamp);

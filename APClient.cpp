@@ -24,7 +24,7 @@ namespace APClient
     std::deque<AP_Message*> ClientMessages;
     int ClientMessagesMax = 1000;
     bool ClientMessagesFilter_Self = false; // Only show own sends
-    bool ClientMessagesFilter_Locs = false; // Show locations
+    bool ClientMessagesFilter_Locs = false; // Show location names
     bool ClientMessagesFilter_Recv = true;
     bool ClientMessagesFilter_Send = true;
     bool ClientMessagesFilter_Chat = true;
@@ -32,6 +32,11 @@ namespace APClient
     bool ClientMessagesFilter_Hint = true;
     bool ClientMessagesFilter_Countdown = true;
     bool ClientMessagesFilter_Plain = true;
+
+    bool ClientMessagesWrap = true;
+    bool ClientMessagesSeparator = false;
+    ImVec4 ClientMessagesSeparator_Color = ImColor(237, 0, 237, 255);
+    float ClientMessagesSeparator_Thickness = 2.0f;
 
     ImVec4 ClientMessagesColor_Player = ImColor(237, 0, 237, 255);
     ImVec4 ClientMessagesColor_Others = ImColor(249, 249, 209, 255);
@@ -41,6 +46,10 @@ namespace APClient
     ImVec4 ClientMessagesColor_Useful = ImColor(107, 137, 229, 255);
     ImVec4 ClientMessagesColor_Trap = ImColor(249, 127, 112, 255);
     ImVec4 ClientMessagesColor_Filler = ImColor(0, 237, 237, 255);
+
+    std::deque<std::string> ClientMessagesSayHistory;
+    size_t ClientMessagesSayHistory_Max = 50;
+    size_t ClientMessagesSayHistory_Index = 0; // If 0, clear input.
 
     // Hold server data messaging
     std::vector<std::pair<AP_GetServerDataRequest, std::function<void(std::string raw)>>> DataRequests;
@@ -94,6 +103,12 @@ namespace APClient
         ClientMessagesFilter_Server = section["show_server"].value_or(ClientMessagesFilter_Server);
         ClientMessagesFilter_Plain = section["show_plain"].value_or(ClientMessagesFilter_Plain);
 
+        ClientMessagesWrap = section["wrap_text"].value_or(ClientMessagesWrap);
+
+        ClientMessagesSeparator = section["separator_show"].value_or(ClientMessagesSeparator);
+        ClientMessagesSeparator_Color = ImColor(section["separator_color"].value_or(ImGui::ColorConvertFloat4ToU32(ClientMessagesSeparator_Color)));
+        ClientMessagesSeparator_Thickness = std::clamp(section["separator_size"].value_or(ClientMessagesSeparator_Thickness), 1.0f, 32.0f);
+
         // Colors
 
         ClientMessagesColor_Player = ImColor(section["color_player"].value_or(ImGui::ColorConvertFloat4ToU32(ClientMessagesColor_Player)));
@@ -136,6 +151,12 @@ namespace APClient
         config.insert("show_locations", ClientMessagesFilter_Locs);
         config.insert("show_server", ClientMessagesFilter_Server);
         config.insert("show_plain", ClientMessagesFilter_Plain);
+
+        config.insert("wrap_text", ClientMessagesFilter_Plain);
+
+        config.insert("separator_show", ClientMessagesSeparator);
+        config.insert("separator_color", ImGui::ColorConvertFloat4ToU32(ClientMessagesSeparator_Color));
+        config.insert("separator_size", ClientMessagesSeparator_Thickness);
 
         // Colors
 
@@ -322,6 +343,15 @@ namespace APClient
         ClientMessages.clear();
     }
 
+    void pushSayHistory(std::string& say)
+    {
+        while (ClientMessagesSayHistory.size() > ClientMessagesSayHistory_Max)
+            ClientMessagesSayHistory.pop_back();
+
+        ClientMessagesSayHistory.push_front(say);
+        ClientMessagesSayHistory_Index = 0;
+    }
+
     void reset()
     {
         datapackageLoaded = false;
@@ -350,6 +380,7 @@ namespace APClient
 
         APIDHandler::reset();
         APHints::reset();
+        APTraps::resetQueue();
     }
 
     void PushRecvID(int64_t songID)
@@ -604,17 +635,21 @@ namespace APClient
                 auto avail = ImGui::GetContentRegionAvail().x;
                 auto size = ImGui::CalcTextSize((word + " ").c_str()).x;
 
-                if (size > avail)
+                if (size > avail && ClientMessagesWrap)
                     ImGui::Spacing();
 
                 ImGui::Text("%s", word.c_str());
 
-                const auto& nextword = *std::next(it);
-                auto nextavail = ImGui::GetContentRegionAvail().x;
-                auto nextsize = ImGui::CalcTextSize((nextword + " ").c_str()).x;
-
-                if (nextsize <= nextavail)
+                if (!ClientMessagesWrap) {
                     ImGui::SameLine();
+                } else {
+                    const auto& nextword = *std::next(it);
+                    auto nextavail = ImGui::GetContentRegionAvail().x;
+                    auto nextsize = ImGui::CalcTextSize((nextword + " ").c_str()).x;
+
+                    if (nextsize <= nextavail)
+                        ImGui::SameLine();
+                }
             }
 
             if (color != nullptr)
@@ -622,6 +657,55 @@ namespace APClient
         }
 
         ImGui::Spacing();
+    }
+
+    int AP_SayCallback(ImGuiInputTextCallbackData* data)
+    {
+        if (data->EventFlag == ImGuiInputTextFlags_CallbackHistory)
+        {
+            if (ClientMessagesSayHistory.size() == 0)
+                return 0;
+
+            if (data->EventKey == ImGuiKey_UpArrow)
+            {
+                if (ClientMessagesSayHistory_Index < static_cast<int>(ClientMessagesSayHistory.size()))
+                    ClientMessagesSayHistory_Index += 1;
+
+                data->DeleteChars(0, data->BufTextLen);
+                data->InsertChars(0, ClientMessagesSayHistory.at(ClientMessagesSayHistory_Index - 1).c_str());
+            }
+            else if (data->EventKey == ImGuiKey_DownArrow)
+            {
+                if (ClientMessagesSayHistory_Index == 0)
+                    return 0;
+
+                if (ClientMessagesSayHistory_Index > 0)
+                    ClientMessagesSayHistory_Index -= 1;
+
+                data->DeleteChars(0, data->BufTextLen);
+
+                if (ClientMessagesSayHistory_Index == 0)
+                    return 0;
+
+                data->InsertChars(0, ClientMessagesSayHistory.at(ClientMessagesSayHistory_Index - 1).c_str());
+            }
+        }
+
+        return 0;
+    }
+
+    std::string& GoalTip()
+    {
+        // TODO: Relocate... again.
+        // Previously in APClient::ImGuiTab for the progress hover but the same information is useful from IDHandler.
+        // The string may include more in the future.
+
+        static std::string goalTip;
+
+        goalTip = std::format("Goal song: {}\nClear grade needed: {}",
+                                item_ap_id_to_name[victoryID], diffs[clearGrade - 1]);
+
+        return goalTip;
     }
 
     void ImGuiTab()
@@ -652,16 +736,16 @@ namespace APClient
 
             if (disconnected || refused)
                 if (!AP_IsInit()) {
-                    const int* state = (int*)0x14CC61078;
+                    const int& state = *(int*)0x14CC61078;
 
-                    if (*state == 0) ImGui::BeginDisabled();
+                    if (state == 0) ImGui::BeginDisabled();
                     if (ImGui::Button("Connect")) {
                         connect();
                         if (ImGui::GetIO().KeyShift)
                             APSettings::save();
                     }
                     HelpMarker("Shift+Click to save connection information.");
-                    if (*state == 0) ImGui::EndDisabled();
+                    if (state == 0) ImGui::EndDisabled();
                 }
                 else {
                     if (ImGui::Button("Cancel"))
@@ -703,7 +787,9 @@ namespace APClient
 
             ImGui::BeginChild("ClientLog", ImVec2(0, ImGui::GetContentRegionAvail().y - (ImGui::GetFrameHeightWithSpacing() * 1.2f)));
 
-            ImGui::BeginChild("APLogUnformatted");
+            // HorizontalScrollbar automatically controls visibility, but toggling unwrap -> wrap with plain text keeps the previous width.
+            ImGuiWindowFlags flags = ClientMessagesWrap ? ImGuiWindowFlags_None : ImGuiWindowFlags_HorizontalScrollbar;
+            ImGui::BeginChild("APLogUnformatted", ImVec2(0, 0), 0, flags);
 
             int i = 0;
 
@@ -711,6 +797,12 @@ namespace APClient
                 i += 1;
                 if (i < logStart)
                     continue;
+
+                if (i > 1 && ClientMessagesSeparator) {
+                    ImGui::PushStyleColor(ImGuiCol_Separator, ClientMessagesSeparator_Color);
+                    ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, ClientMessagesSeparator_Thickness);
+                    ImGui::PopStyleColor();
+                }
 
                 if (msg->type == AP_MessageType::ItemSend) {
                     if (!ClientMessagesFilter_Send) continue;
@@ -760,7 +852,10 @@ namespace APClient
                     RichTextWrap(parts);
                 }
                 else {
-                    ImGui::TextWrapped("%s", msg->text.c_str());
+                    if (ClientMessagesWrap)
+                        ImGui::TextWrapped("%s", msg->text.c_str());
+                    else
+                        ImGui::Text("%s", msg->text.c_str());
                 }
             }
 
@@ -771,6 +866,8 @@ namespace APClient
 
             if (ImGui::BeginPopupContextItem("##xx")) {
                 if (ImGui::BeginMenu("Message options")) {
+                    ImGui::MenuItem("Wrap text", nullptr, &ClientMessagesWrap);
+                    ImGui::MenuItem("Line separator", nullptr, &ClientMessagesSeparator);
                     ImGui::MenuItem("Show only relevant", nullptr, &ClientMessagesFilter_Self);
                     ImGui::MenuItem("Show location", nullptr, &ClientMessagesFilter_Locs);
                     ImGui::Separator();
@@ -795,6 +892,11 @@ namespace APClient
                     ImGui::ColorEdit4("Useful", (float*)&ClientMessagesColor_Useful, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar);
                     ImGui::ColorEdit4("Trap", (float*)&ClientMessagesColor_Trap, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar);
                     ImGui::ColorEdit4("Filler", (float*)&ClientMessagesColor_Filler, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar);
+
+                    ImGui::PushStyleColor(ImGuiCol_Separator, ClientMessagesSeparator_Color);
+                    ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, 2.0f);
+                    ImGui::PopStyleColor();
+                    ImGui::ColorEdit4("Line separator", (float*)&ClientMessagesSeparator_Color, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar);
 
                     ImGui::EndMenu();
                 }
@@ -823,25 +925,21 @@ namespace APClient
             else if (locNeed > 0)
                 winCon = std::format("{} / {} Checks", locHave, locNeed);
 
-            ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize((winCon + (APGUI::inlineTooltips ? " " : " (?) ")).c_str()).x);
-            if (ImGui::InputText("##APsay", &say, ImGuiInputTextFlags_EnterReturnsTrue))
+            ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize((winCon + (APGUI::inlineTooltips ? " " : " (?) ")).c_str()).x);
+            if (ImGui::InputText("##APsay", &say, ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackHistory, AP_SayCallback))
             {
                 refocus = true;
                 if (!say.empty()) {
                     AP_Say(say);
+                    pushSayHistory(say);
                     say.clear();
                 }
             }
-            ImGui::PopItemWidth();
 
             ImGui::SameLine();
             ImGui::Text("%s", winCon.c_str());
 
-            // TODO: Relocate
-            std::string goalTip = std::format("Goal song: {}\nClear grade needed: {}",
-                                               item_ap_id_to_name[victoryID], diffs[clearGrade - 1]);
-
-            HelpMarker(goalTip.c_str());
+            HelpMarker(GoalTip().c_str());
         }
     }
 }

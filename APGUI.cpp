@@ -282,7 +282,7 @@ namespace APGUI
             }*/
             ImGui::TextLinkOpenURL("Archipelago website", "https://archipelago.gg");
             ImGui::TextLinkOpenURL("Project Diva AP documentation", "https://github.com/Cynichill/DivaAPworld/tree/main/docs");
-            ImGui::TextLinkOpenURL("Project Diva AP Discord thread", "https://discord.com/channels/731205301247803413/1241134454391443580");
+            ImGui::TextLinkOpenURL("Project Diva AP Discord channel", "https://discord.com/channels/731205301247803413/1567218575293292574");
         }
 
         APReload::ImGuiTab();
@@ -294,6 +294,9 @@ namespace APGUI
                 else
                     ImGui::StyleColorsLight();
             }
+
+            ImGui::SliderFloat("Line sep. size", &APClient::ClientMessagesSeparator_Thickness, 1.0f, 32.0f, nullptr, ImGuiSliderFlags_AlwaysClamp);
+            HelpMarker("Exclusively for the Client tab's line separator, if enabled.\nSubject to DPI scaling.");
 
             ImGui::Checkbox("Hide during gameplay", &autoHideClient);
             ImGui::Checkbox("Enable docking support", &enableDocking);
@@ -312,7 +315,7 @@ namespace APGUI
         if (ImGui::CollapsingHeader("Developer Mode")) {
             ImGui::Checkbox("Show ImGui demo", &showImGuiDemo);
             ImGui::Checkbox("Enable Developer Mode", &devMode);
-            HelpMarker("Dangerous! For the curious or the stuck.");
+            HelpMarker("Dangerous! For the curious or the stuck.\nCreate a \"devmode\" file next to the mod DLL to auto enable.");
 
             if (devMode) {
                 // Easy crashes with other mods that already freopen'd to stdout

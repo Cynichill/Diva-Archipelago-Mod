@@ -6,10 +6,17 @@
 namespace APReload
 {
     HWND hGameWindow;
-    std::string reloadVal;
-    int reloadKeyCode;
+
+    // Configurables
+    std::string reloadVal = "F7";
     int reloadDelay = 10;
     bool skipMainMenu = true;
+    bool autoReload = false;
+
+    // Internal
+
+    // On config(): set to the code of reloadVal, or fallback to F7
+    int reloadKeyCode = VK_F7;
 
     void config(const toml::table& settings)
     {
@@ -17,18 +24,21 @@ namespace APReload
         if (settings.contains("reload") && settings["reload"].is_table())
             section = *settings["reload"].as_table();
 
-        reloadVal = section["key"].value_or<std::string>("F7");
+        reloadVal = section["key"].value_or(reloadVal);
         reloadVal = reloadVal.empty() ? "F7" : reloadVal;
         std::transform(reloadVal.begin(), reloadVal.end(), reloadVal.begin(), [](unsigned char c) { return std::toupper(c); });
         reloadKeyCode = GetReloadKeyCode(reloadVal);
 
-        APLogger::print("reload key: %s (0x%x)\n", reloadVal.c_str(), static_cast<int>(reloadKeyCode));
+        APLogger::print("reload key: %s (0x%X)\n", reloadVal.c_str(), reloadKeyCode);
 
         reloadDelay = std::clamp(section["delay"].value_or(10), 1, 10);
         APLogger::print("reload delay: %ims\n", reloadDelay * 100);
 
-        skipMainMenu = section["skip_main_menu"].value_or(true);
+        skipMainMenu = section["skip_main_menu"].value_or(skipMainMenu);
         APLogger::print("reload skip_main_menu: %i\n", skipMainMenu);
+
+        autoReload = section["auto_reload"].value_or(autoReload);
+        APLogger::print("reload auto_reload: %i\n", autoReload);
 
         // DATA_TEST patch thanks to Debug mod: samyuu, nastys, vixen256, korenkonder, skyth
         WRITE_MEMORY(0x140441153, uint8_t, 0xE9, 0x1E, 0x00, 0x00, 0x00, 0x00);
@@ -43,6 +53,7 @@ namespace APReload
         config.insert("key", reloadVal);
         config.insert("delay", reloadDelay);
         config.insert("skip_main_menu", skipMainMenu);
+        config.insert("auto_reload", autoReload);
 
         settings.insert("reload", config);
     }
@@ -132,6 +143,9 @@ namespace APReload
 
             ImGui::Checkbox("Skip main menu", &skipMainMenu);
             HelpMarker("Skip the main menu after title screen.\nUse with IntroPatch to skip to song select.");
+
+            ImGui::Checkbox("Automatic reload", &autoReload);
+            HelpMarker("When navigating to the song list, automatically reload if requested by another part of the mod.");
         }
     }
 }
